@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>QQQ 均线看板</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #09111f;
+        --bg2: #101b31;
+        --card: rgba(13, 22, 40, 0.82);
+        --card-border: rgba(173, 205, 255, 0.14);
+        --text: #ebf2ff;
+        --muted: #96a6c4;
+        --accent: #67d4ff;
+        --accent-2: #7dffcb;
+        --danger: #ff7a90;
+        --warning: #ffd166;
+        --shadow: 0 22px 55px rgba(0, 0, 0, 0.35);
+        --radius: 22px;
+      }
+
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(circle at top left, rgba(103, 212, 255, 0.14), transparent 30%),
+          radial-gradient(circle at top right, rgba(125, 255, 203, 0.12), transparent 26%),
+          linear-gradient(180deg, #07101c 0%, #0b1322 52%, #07101c 100%);
+      }
+
+      .wrap {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 28px 18px 36px;
+      }
+
+      .hero {
+        display: grid;
+        grid-template-columns: 1.3fr 0.9fr;
+        gap: 18px;
+        align-items: stretch;
+        margin-bottom: 18px;
+      }
+
+      .panel {
+        background: var(--card);
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(14px);
+      }
+
+      .hero-main {
+        padding: 26px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .hero-main::after {
+        content: "";
+        position: absolute;
+        inset: auto -10% -35% auto;
+        width: 260px;
+        height: 260px;
+        background: radial-gradient(circle, rgba(103, 212, 255, 0.18), transparent 66%);
+        pointer-events: none;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        padding: 7px 12px;
+        border-radius: 999px;
+        background: rgba(103, 212, 255, 0.12);
+        color: var(--accent);
+        font-size: 12px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 14px 0 6px;
+        font-size: clamp(32px, 5vw, 52px);
+        line-height: 1.02;
+        letter-spacing: -0.03em;
+      }
+
+      .subtitle {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.7;
+        max-width: 72ch;
+      }
+
+      .hero-side {
+        padding: 18px;
+        display: grid;
+        gap: 12px;
+      }
+
+      .mini-card {
+        padding: 16px 16px 14px;
+        border-radius: 18px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02));
+        border: 1px solid rgba(255, 255, 255, 0.06);
+      }
+
+      .mini-card .label {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .mini-card .value {
+        margin-top: 6px;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .controls {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin: 18px 0;
+      }
+
+      .input {
+        flex: 1 1 240px;
+        min-width: 220px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 12px 14px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+      }
+
+      .input span {
+        color: var(--muted);
+        font-size: 13px;
+        white-space: nowrap;
+      }
+
+      .input input {
+        width: 100%;
+        background: transparent;
+        border: 0;
+        outline: none;
+        color: var(--text);
+        font-size: 16px;
+        text-transform: uppercase;
+      }
+
+      .btn {
+        appearance: none;
+        border: 0;
+        cursor: pointer;
+        padding: 12px 16px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #67d4ff, #7dffcb);
+        color: #04111d;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        box-shadow: 0 10px 22px rgba(103, 212, 255, 0.18);
+      }
+
+      .status {
+        min-height: 22px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 14px;
+      }
+
+      .strategy-panel {
+        padding: 18px;
+        margin-bottom: 14px;
+      }
+
+      .strategy-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      .strategy-head h2 {
+        margin: 0;
+        font-size: 18px;
+      }
+
+      .strategy-head .hint {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .strategy-card {
+        display: grid;
+        gap: 12px;
+      }
+
+      .strategy-badge {
+        display: inline-flex;
+        width: fit-content;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+
+      .strategy-title {
+        margin: 0;
+        font-size: 24px;
+        letter-spacing: -0.03em;
+      }
+
+      .strategy-desc {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.7;
+      }
+
+      .allocation-grid {
+        display: grid;
+        gap: 10px;
+      }
+
+      .allocation-row {
+        display: grid;
+        grid-template-columns: 88px 1fr 72px;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .allocation-name {
+        font-size: 13px;
+        color: var(--text);
+        font-weight: 700;
+      }
+
+      .allocation-bar {
+        position: relative;
+        height: 12px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.06);
+        overflow: hidden;
+      }
+
+      .allocation-fill {
+        height: 100%;
+        border-radius: inherit;
+      }
+
+      .allocation-value {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        color: var(--text);
+        font-weight: 700;
+      }
+
+      .strategy-reason {
+        padding: 12px 14px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--muted);
+        line-height: 1.7;
+      }
+
+      .metric {
+        padding: 16px;
+        border-radius: 18px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.03));
+        border: 1px solid rgba(255, 255, 255, 0.07);
+      }
+
+      .metric .k {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 8px;
+      }
+
+      .metric .v {
+        font-size: 24px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+      }
+
+      .metric .s {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .positive { color: var(--accent-2); }
+      .negative { color: var(--danger); }
+      .neutral { color: var(--warning); }
+
+      .chart-panel {
+        padding: 18px;
+      }
+
+      .chart-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+
+      .chart-head h2 {
+        margin: 0;
+        font-size: 18px;
+      }
+
+      .chart-head .hint {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .chart-wrap {
+        position: relative;
+        height: 460px;
+      }
+
+      canvas { width: 100% !important; height: 100% !important; }
+
+      .footer {
+        margin-top: 16px;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.7;
+      }
+
+      code {
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.07);
+        color: #d8ebff;
+      }
+
+      @media (max-width: 960px) {
+        .hero { grid-template-columns: 1fr; }
+        .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .chart-wrap { height: 380px; }
+      }
+
+      @media (max-width: 640px) {
+        .wrap { padding-inline: 12px; }
+        .hero-main, .chart-panel { padding: 16px; }
+        .grid { grid-template-columns: 1fr; }
+        .chart-wrap { height: 320px; }
+        h1 { font-size: 30px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="hero">
+        <div class="panel hero-main">
+          <div class="eyebrow">Static GitHub Pages · No backend</div>
+          <h1>QQQ 均线看板</h1>
+          <p class="subtitle">
+            纯前端静态页面，直接从东方财富拉取 QQQ 的实时行情和日线历史，计算 20 日和 200 日均线后展示。
+            如果你把它部署到 GitHub Pages，就可以在浏览器里直接打开并使用。
+          </p>
+        </div>
+        <aside class="panel hero-side">
+          <div class="mini-card">
+            <div class="label">数据源</div>
+            <div class="value">东方财富</div>
+          </div>
+          <div class="mini-card">
+            <div class="label">支持标的</div>
+            <div class="value">US Tickers</div>
+          </div>
+          <div class="mini-card">
+            <div class="label">默认示例</div>
+            <div class="value">QQQ</div>
+          </div>
+        </aside>
+      </section>
+
+      <section class="controls">
+        <div class="input">
+          <span>US Ticker</span>
+          <input id="symbolInput" value="QQQ" spellcheck="false" autocomplete="off" />
+        </div>
+        <button id="loadBtn" class="btn">Load Data</button>
+      </section>
+
+      <div id="status" class="status">Ready.</div>
+
+      <section class="panel strategy-panel">
+        <div class="strategy-head">
+          <h2>动态仓位计划</h2>
+          <div class="hint">连续评分，总比例 100%</div>
+        </div>
+        <div class="strategy-card">
+          <div id="strategyBadge" class="strategy-badge neutral">等待数据</div>
+          <h3 id="strategyTitle" class="strategy-title">-</h3>
+          <p id="strategyDesc" class="strategy-desc">-</p>
+          <div class="allocation-grid">
+            <div class="allocation-row">
+              <div class="allocation-name">TQQQ</div>
+              <div class="allocation-bar"><div id="barTqqq" class="allocation-fill" style="width:0%; background: linear-gradient(90deg, #67d4ff, #7dffcb);"></div></div>
+              <div id="pctTqqq" class="allocation-value">0%</div>
+            </div>
+            <div class="allocation-row">
+              <div class="allocation-name">QQQ</div>
+              <div class="allocation-bar"><div id="barQqq" class="allocation-fill" style="width:0%; background: linear-gradient(90deg, #8ea0be, #67d4ff);"></div></div>
+              <div id="pctQqq" class="allocation-value">0%</div>
+            </div>
+            <div class="allocation-row">
+              <div class="allocation-name">BOXX</div>
+              <div class="allocation-bar"><div id="barBoxx" class="allocation-fill" style="width:0%; background: linear-gradient(90deg, #ffd166, #ff9f1c);"></div></div>
+              <div id="pctBoxx" class="allocation-value">0%</div>
+            </div>
+          </div>
+          <div id="strategyReason" class="strategy-reason">-</div>
+        </div>
+      </section>
+
+      <section class="grid" aria-live="polite">
+        <div class="metric">
+          <div class="k">当前价</div>
+          <div id="price" class="v">-</div>
+          <div id="priceSub" class="s">等待加载</div>
+        </div>
+        <div class="metric">
+          <div class="k">20 日均线</div>
+          <div id="ma20" class="v">-</div>
+          <div id="ma20Sub" class="s">基于收盘价</div>
+        </div>
+        <div class="metric">
+          <div class="k">200 日均线</div>
+          <div id="ma200" class="v">-</div>
+          <div id="ma200Sub" class="s">基于收盘价</div>
+        </div>
+        <div class="metric">
+          <div class="k">涨跌幅</div>
+          <div id="chg" class="v">-</div>
+          <div id="chgSub" class="s">相对昨收</div>
+        </div>
+      </section>
+
+      <section class="panel chart-panel">
+        <div class="chart-head">
+          <h2 id="chartTitle">QQQ 收盘价与均线</h2>
+          <div class="hint">最近 320 个交易日</div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart"></canvas>
+        </div>
+      </section>
+
+      <div class="footer">
+        说明：这个页面不依赖后端，适合直接部署到 GitHub Pages。技术上它使用的是东方财富公开接口。
+        如果你之后想把它扩展成多个标的、加入告警，或者改成自动刷新，我们可以继续在这个基础上加。
+      </div>
+    </main>
+
+    <script>
+      const els = {
+        symbolInput: document.getElementById("symbolInput"),
+        loadBtn: document.getElementById("loadBtn"),
+        status: document.getElementById("status"),
+        strategyBadge: document.getElementById("strategyBadge"),
+        strategyTitle: document.getElementById("strategyTitle"),
+        strategyDesc: document.getElementById("strategyDesc"),
+        strategyReason: document.getElementById("strategyReason"),
+        barTqqq: document.getElementById("barTqqq"),
+        barQqq: document.getElementById("barQqq"),
+        barBoxx: document.getElementById("barBoxx"),
+        pctTqqq: document.getElementById("pctTqqq"),
+        pctQqq: document.getElementById("pctQqq"),
+        pctBoxx: document.getElementById("pctBoxx"),
+        price: document.getElementById("price"),
+        priceSub: document.getElementById("priceSub"),
+        ma20: document.getElementById("ma20"),
+        ma20Sub: document.getElementById("ma20Sub"),
+        ma200: document.getElementById("ma200"),
+        ma200Sub: document.getElementById("ma200Sub"),
+        chg: document.getElementById("chg"),
+        chgSub: document.getElementById("chgSub"),
+        chartTitle: document.getElementById("chartTitle"),
+      };
+
+      const EASTMONEY_UT = "fa5fd1943c7b386f172d6893dbfba10b";
+      let chart;
+
+      function setStatus(text) {
+        els.status.textContent = text;
+      }
+
+      function fmt(n, digits = 2) {
+        if (!Number.isFinite(n)) return "-";
+        return new Intl.NumberFormat("en-US", {
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits,
+        }).format(n);
+      }
+
+      function latest(arr) {
+        return arr[arr.length - 1];
+      }
+
+      function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+      }
+
+      function decideAllocation({ currentPrice, ma20, ma200 }) {
+        const bullish = currentPrice >= ma200;
+
+        if (!bullish) {
+          // 跌破 200 日线时，彻底切到防守模式，TQQQ 归零，BOXX 随下跌幅度逐步抬高。
+          const weakness = clamp((ma200 / currentPrice - 1) / 0.12, 0, 1);
+          const boxx = Math.round(10 + 90 * weakness);
+          const qqq = 100 - boxx;
+          return {
+            badge: weakness > 0.65 ? "Risk-Off" : "Defensive",
+            badgeClass: weakness > 0.65 ? "negative" : "neutral",
+            title: `${qqq}% QQQ + ${boxx}% BOXX`,
+            desc: "价格跌破 200 日线，进入防守模式，TQQQ 归零，仓位自动向 BOXX 倾斜。离 200 日线越远，BOXX 比例越高。",
+            reason: `当前价格已低于 200 日线，视为大趋势失守。防守仓位按跌幅强度平滑变化：BOXX 从 10% 逐步抬升到 100%，QQQ 作为剩余仓位保留。`,
+            allocation: { TQQQ: 0, QQQ: qqq, BOXX: boxx },
+          };
+        }
+
+        // 站上 200 日线后，进入趋势模式。TQQQ 按 20/200 日线共同打分，在 0%~60% 内平滑变化。
+        const trend200 = clamp((currentPrice / ma200 - 1) / 0.10, 0, 1);
+        const trend20 = clamp((currentPrice / ma20 - 1) / 0.05, 0, 1);
+        const score = clamp(0.65 * trend200 + 0.35 * trend20, 0, 1);
+        const tqqq = Math.round(60 * score);
+        const qqq = 90 - tqqq;
+        const boxx = 10;
+        const regime =
+          tqqq >= 45 ? "强势上行" :
+          tqqq >= 20 ? "温和上行" :
+          "试探性上行";
+
+        return {
+          badge: regime === "强势上行" ? "Bullish" : regime === "温和上行" ? "Trend" : "Caution",
+          badgeClass: regime === "强势上行" ? "positive" : "neutral",
+          title: `${tqqq}% TQQQ + ${qqq}% QQQ + ${boxx}% BOXX`,
+          desc: `当前处于${regime}。TQQQ 不是一把拉满，而是根据价格相对 20 日线和 200 日线的强弱程度，在 0% 到 60% 之间平滑变化。`,
+          reason: `趋势评分由两部分组成：距离 200 日线的长期强度占 65%，距离 20 日线的短期动量占 35%。得分越高，TQQQ 越接近 60%；QQQ 作为底仓始终至少保留 30%；BOXX 固定 10%。`,
+          allocation: { TQQQ: tqqq, QQQ: qqq, BOXX: boxx },
+        };
+      }
+
+      function paintStrategy(strategy) {
+        els.strategyBadge.textContent = strategy.badge;
+        els.strategyBadge.className = `strategy-badge ${strategy.badgeClass}`;
+        els.strategyTitle.textContent = strategy.title;
+        els.strategyDesc.textContent = strategy.desc;
+        els.strategyReason.textContent = strategy.reason;
+
+        const { TQQQ, QQQ, BOXX } = strategy.allocation;
+        els.pctTqqq.textContent = `${TQQQ}%`;
+        els.pctQqq.textContent = `${QQQ}%`;
+        els.pctBoxx.textContent = `${BOXX}%`;
+        els.barTqqq.style.width = `${TQQQ}%`;
+        els.barQqq.style.width = `${QQQ}%`;
+        els.barBoxx.style.width = `${BOXX}%`;
+      }
+
+      function rollingMean(values, window) {
+        const out = new Array(values.length).fill(null);
+        let sum = 0;
+        for (let i = 0; i < values.length; i++) {
+          sum += values[i];
+          if (i >= window) sum -= values[i - window];
+          if (i >= window - 1) out[i] = sum / window;
+        }
+        return out;
+      }
+
+      async function fetchJson(url) {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      }
+
+      async function loadTicker(rawSymbol) {
+        const symbol = rawSymbol.trim().toUpperCase();
+        if (!symbol) {
+          setStatus("请输入一个美股代码，例如 QQQ。");
+          return;
+        }
+
+        els.loadBtn.disabled = true;
+        setStatus(`Loading ${symbol} ...`);
+        els.chartTitle.textContent = `${symbol} 收盘价与均线`;
+
+        try {
+          const secid = `105.${symbol}`;
+          const quoteUrl = new URL("https://push2.eastmoney.com/api/qt/stock/get");
+          quoteUrl.search = new URLSearchParams({
+            secid,
+            ut: EASTMONEY_UT,
+            fields: "f43,f44,f45,f46,f47,f48,f57,f58,f59,f60,f169,f170",
+          });
+
+          const histUrl = new URL("https://push2his.eastmoney.com/api/qt/stock/kline/get");
+          histUrl.search = new URLSearchParams({
+            secid,
+            fields1: "f1,f2,f3,f4,f5,f6",
+            fields2: "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61",
+            klt: "101",
+            fqt: "1",
+            beg: "0",
+            end: "20500101",
+          });
+
+          const [quotePayload, histPayload] = await Promise.all([
+            fetchJson(quoteUrl),
+            fetchJson(histUrl),
+          ]);
+
+          const quote = quotePayload?.data;
+          const klineRaw = histPayload?.data?.klines || [];
+
+          if (!quote) throw new Error("实时行情返回为空");
+          if (!klineRaw.length) throw new Error("历史行情返回为空");
+
+          const decimal = quote.f59 ?? 3;
+          const scale = 10 ** decimal;
+          const currentPrice = quote.f43 / scale;
+          const high = quote.f44 / scale;
+          const low = quote.f45 / scale;
+          const open = quote.f46 / scale;
+          const prevClose = quote.f60 / scale;
+          const changePct = prevClose ? ((currentPrice - prevClose) / prevClose) * 100 : NaN;
+
+          const rows = klineRaw.map((line) => {
+            const [date, o, c, h, l, v, amount] = line.split(",");
+            return {
+              date,
+              open: Number(o),
+              close: Number(c),
+              high: Number(h),
+              low: Number(l),
+              volume: Number(v),
+              amount: Number(amount),
+            };
+          });
+
+          const closes = rows.map((row) => row.close);
+          const ma20 = rollingMean(closes, 20);
+          const ma200 = rollingMean(closes, 200);
+          const lastRow = latest(rows);
+
+          els.price.textContent = fmt(currentPrice, 3);
+          els.price.className = "v " + (changePct > 0 ? "positive" : changePct < 0 ? "negative" : "neutral");
+          els.priceSub.textContent = `${quote.f58} · ${quote.f57}`;
+
+          const latestMa20 = latest(ma20);
+          const latestMa200 = latest(ma200);
+          const strategy = decideAllocation({
+            currentPrice,
+            ma20: latestMa20,
+            ma200: latestMa200,
+          });
+
+          els.ma20.textContent = fmt(latestMa20, 3);
+          els.ma20.className = "v " + (currentPrice > latestMa20 ? "positive" : currentPrice < latestMa20 ? "negative" : "neutral");
+          els.ma20Sub.textContent = `最后一个有效值：${lastRow.date}`;
+
+          els.ma200.textContent = fmt(latestMa200, 3);
+          els.ma200.className = "v " + (currentPrice > latestMa200 ? "positive" : currentPrice < latestMa200 ? "negative" : "neutral");
+          els.ma200Sub.textContent = `最后一个有效值：${lastRow.date}`;
+
+          els.chg.textContent = `${changePct >= 0 ? "+" : ""}${fmt(changePct, 2)}%`;
+          els.chg.className = "v " + (changePct > 0 ? "positive" : changePct < 0 ? "negative" : "neutral");
+          els.chgSub.textContent = `昨收 ${fmt(prevClose, 3)} · 今开 ${fmt(open, 3)} · 最高 ${fmt(high, 3)} · 最低 ${fmt(low, 3)}`;
+          paintStrategy(strategy);
+
+          const chartRows = rows.slice(-320);
+          const chartCloses = closes.slice(-320);
+          const chartMa20 = ma20.slice(-320);
+          const chartMa200 = ma200.slice(-320);
+
+          renderChart(
+            chartRows.map((row) => row.date),
+            chartCloses,
+            chartMa20,
+            chartMa200
+          );
+
+          setStatus(`Loaded ${symbol}. 日线共 ${rows.length} 条，20 日均线与 200 日均线已更新。`);
+        } catch (error) {
+          console.error(error);
+          setStatus(`加载失败：${error.message}`);
+        } finally {
+          els.loadBtn.disabled = false;
+        }
+      }
+
+      function renderChart(labels, closeData, ma20, ma200) {
+        const ctx = document.getElementById("chart");
+        if (chart) chart.destroy();
+        chart = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              {
+                label: "Close",
+                data: closeData,
+                borderColor: "#67d4ff",
+                backgroundColor: "rgba(103, 212, 255, 0.12)",
+                borderWidth: 2,
+                pointRadius: 0,
+                tension: 0.25,
+              },
+              {
+                label: "MA20",
+                data: ma20,
+                borderColor: "#7dffcb",
+                borderWidth: 2,
+                pointRadius: 0,
+                spanGaps: true,
+                tension: 0.25,
+              },
+              {
+                label: "MA200",
+                data: ma200,
+                borderColor: "#ffd166",
+                borderWidth: 2,
+                pointRadius: 0,
+                spanGaps: true,
+                tension: 0.25,
+              },
+            ],
+          },
+          options: {
+            maintainAspectRatio: false,
+            interaction: {
+              mode: "index",
+              intersect: false,
+            },
+            plugins: {
+              legend: {
+                labels: { color: "#dfe9ff", usePointStyle: true },
+              },
+              tooltip: {
+                callbacks: {
+                  label(context) {
+                    const value = context.parsed.y;
+                    if (value == null) return null;
+                    return `${context.dataset.label}: ${fmt(value, 3)}`;
+                  },
+                },
+              },
+            },
+            scales: {
+              x: {
+                ticks: {
+                  color: "#8ea0be",
+                  maxTicksLimit: 10,
+                },
+                grid: {
+                  color: "rgba(255,255,255,0.05)",
+                },
+              },
+              y: {
+                ticks: {
+                  color: "#8ea0be",
+                  callback(value) {
+                    return fmt(Number(value), 0);
+                  },
+                },
+                grid: {
+                  color: "rgba(255,255,255,0.05)",
+                },
+              },
+            },
+          },
+        });
+      }
+
+      els.loadBtn.addEventListener("click", () => loadTicker(els.symbolInput.value));
+      els.symbolInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") loadTicker(els.symbolInput.value);
+      });
+
+      loadTicker("QQQ");
+    </script>
+  </body>
+</html>
